@@ -5,223 +5,314 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AI Hub v2</title>
+  <title>AI Hub Q&A</title>
   <style>
     :root { --bg:#0b0f17; --card:#131a26; --text:#e6edf7; --muted:#8fa0b8; --accent:#4f8cff; --border:#243044; }
     * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,sans-serif; -webkit-tap-highlight-color:transparent; }
-    body { margin:0; background:var(--bg); color:var(--text); padding:16px 14px 56px; }
-    header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
-    h1 { font-size:18px; margin:0; }
-    button { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:11px 14px; font-weight:600; cursor:pointer; touch-action:manipulation; }
-    button.secondary { background:#1e293b; color:var(--text); border:1px solid var(--border); padding:8px 11px; font-size:12px; }
-    .panel { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:12px; }
-    input, select, textarea { width:100%; background:#0c111a; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:11px; font-size:15px; }
-    textarea { min-height:96px; resize:vertical; margin-bottom:10px; }
-    .row { margin-bottom:8px; }
-    .models { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-    .chip { font-size:12px; padding:7px 11px; border-radius:999px; border:1px solid var(--border); background:#0c111a; color:var(--muted); }
-    .chip.active { background:#1b315c; color:#fff; border-color:var(--accent); }
-    .status { font-size:12px; color:var(--muted); background:#0e1522; border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:12px; word-break:break-word; }
-    .grid { display:grid; gap:10px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; }
-    .meta { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:6px; }
-    .content { white-space:pre-wrap; font-size:14px; line-height:1.45; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:14px 12px 64px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:10px; }
+    button, label.pill { background:#1b2538; color:var(--text); border:1px solid var(--border); border-radius:999px; padding:8px 12px; font-size:13px; font-weight:600; cursor:pointer; touch-action:manipulation; display:inline-flex; align-items:center; gap:6px; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; border-radius:12px; width:100%; justify-content:center; padding:12px; font-size:15px; }
+    button.active, label.pill.active { background:#1b315c; border-color:var(--accent); color:#fff; }
+    input, textarea { width:100%; background:#0c111a; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:10px; font-size:14px; }
+    textarea { min-height:92px; resize:vertical; margin-bottom:10px; }
+    .key-grid { display:grid; gap:8px; margin-top:8px; }
+    .key-item { display:grid; grid-template-columns:105px 1fr; gap:8px; align-items:center; font-size:13px; }
+    .status { font-size:12px; color:var(--muted); margin-bottom:8px; min-height:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:10px; white-space:pre-wrap; line-height:1.48; font-size:14px; }
+    .final { border-color:var(--accent); background:#111d33; }
+    .meta { font-size:11px; color:var(--muted); margin-bottom:6px; font-weight:700; text-transform:uppercase; }
     .err { color:#ff7b7b; }
     .hidden { display:none; }
+    input[type="radio"] { width:auto; accent-color:var(--accent); }
   </style>
 </head>
 <body>
-  <header>
-    <h1>AI Hub v2</h1>
-    <div style="display:flex;gap:6px;">
-      <button type="button" class="secondary" id="settingsBtn">Settings</button>
-      <button type="button" class="secondary" id="lockBtn">Lock</button>
-    </div>
-  </header>
+  <!-- Row 1: Keys + Lock -->
+  <div class="row" style="justify-content:space-between;">
+    <button type="button" id="keysBtn">Keys</button>
+    <button type="button" id="lockBtn">Lock</button>
+  </div>
 
-  <div id="statusBar" class="status">Ready</div>
-
-  <section id="settingsPanel" class="panel hidden">
-    <div class="row">
-      <select id="modeSelect">
-        <option value="worker">Worker Proxy (URL + Hub Passkey)</option>
-        <option value="direct">Direct OpenRouter (Client API Key)</option>
-      </select>
+  <!-- Collapsible Per-AI Keys Drawer -->
+  <section id="keysPanel" class="panel hidden">
+    <div class="status">Saved only in this Safari (localStorage). Leave blank to skip that AI.</div>
+    <div id="keyGrid" class="key-grid"></div>
+    <div style="margin-top:10px;">
+      <button type="button" id="saveKeysBtn" class="primary">Save Keys</button>
     </div>
-    <div id="workerFields">
-      <div class="row"><input id="workerUrl" placeholder="https://your-worker.workers.dev" /></div>
-      <div class="row"><input id="hubKey" type="password" placeholder="Hub Passkey" /></div>
-    </div>
-    <div id="directFields" class="hidden">
-      <div class="row"><input id="directKey" type="password" placeholder="sk-or-v1-..." /></div>
-    </div>
-    <button type="button" id="saveBtn">Save to This Safari</button>
   </section>
 
+  <!-- Row 2: AI Selector Chips -->
+  <div id="aiRow" class="row"></div>
+
+  <!-- Row 3: MovieBuff Radio Toggle -->
+  <div class="row">
+    <label id="moviePill" class="pill">
+      <input type="radio" name="movieBuff" id="movieRadio" />
+      <span>MovieBuff (Movies Only)</span>
+    </label>
+    <button type="button" id="clearMovieBtn" style="padding:6px 10px;font-size:12px;">Off (Any Topic)</button>
+  </div>
+
+  <!-- Q&A Input -->
   <section class="panel">
-    <div class="models" id="chips"></div>
-    <textarea id="prompt" placeholder="Ask all selected AIs at once..."></textarea>
-    <button type="button" id="sendBtn" style="width:100%;">Send to Selected AIs</button>
+    <div id="status" class="status">Ready</div>
+    <textarea id="question" placeholder="Ask a question..."></textarea>
+    <button type="button" id="askBtn" class="primary">Ask</button>
   </section>
 
-  <section id="results" class="grid"></section>
+  <!-- Last Option: ALL (Super Final Mix) -->
+  <div class="row">
+    <button type="button" id="allMixBtn" class="primary" style="background:#23385e;">ALL — Gather &amp; Give One Final Answer</button>
+  </div>
+
+  <section id="output"></section>
 
   <script>
     (function () {
-      const statusBar = document.getElementById("statusBar");
-      const setStatus = (msg) => { statusBar.textContent = msg; };
+      const AIS = [
+        { id: "gemini",     label: "Gemini",     orModel: "google/gemini-2.5-flash" },
+        { id: "chatgpt",    label: "ChatGPT",    orModel: "openai/gpt-4o-mini" },
+        { id: "deepseek",   label: "DeepSeek",   orModel: "deepseek/deepseek-chat" },
+        { id: "grok",       label: "Grok",       orModel: "x-ai/grok-3-mini" },
+        { id: "claude",     label: "Claude",     orModel: "anthropic/claude-sonnet-4.6" },
+        { id: "perplexity", label: "Perplexity", orModel: "perplexity/sonar" },
+        { id: "copilot",    label: "Copilot",    orModel: "openai/gpt-4o-mini" },
+        { id: "openrouter", label: "OpenRouter", orModel: "openrouter/auto" }
+      ];
 
-      window.addEventListener("error", (e) => {
-        setStatus("JS Error: " + (e.message || "unknown"));
+      let activeAI = localStorage.getItem("hub_active_ai") || "gemini";
+      let movieBuff = localStorage.getItem("hub_movie_buff") === "1";
+
+      const keyGrid = document.getElementById("keyGrid");
+      AIS.forEach((ai) => {
+        const div = document.createElement("div");
+        div.className = "key-item";
+        div.innerHTML = `<label for="k_${ai.id}">${ai.label}</label><input id="k_${ai.id}" type="password" placeholder="${ai.label} API key" />`;
+        keyGrid.appendChild(div);
       });
 
-      const MODELS = [
-        "openai/gpt-4o-mini",
-        "google/gemini-2.5-flash",
-        "anthropic/claude-sonnet-4.6",
-        "deepseek/deepseek-chat",
-        "x-ai/grok-3-mini",
-        "perplexity/sonar"
-      ];
-      const selected = new Set(MODELS.slice(0, 4));
-
-      const chipsEl = document.getElementById("chips");
-      MODELS.forEach((m) => {
+      const aiRow = document.getElementById("aiRow");
+      const chipEls = {};
+      AIS.forEach((ai) => {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = "chip" + (selected.has(m) ? " active" : "");
-        b.textContent = m.split("/")[0];
+        b.textContent = ai.label;
         b.addEventListener("click", () => {
-          if (selected.has(m)) selected.delete(m);
-          else selected.add(m);
-          b.classList.toggle("active");
-          setStatus("Selected: " + Array.from(selected).map(x => x.split("/")[0]).join(", "));
+          activeAI = ai.id;
+          localStorage.setItem("hub_active_ai", activeAI);
+          renderChips();
+          setStatus("Selected: " + ai.label);
         });
-        chipsEl.appendChild(b);
+        aiRow.appendChild(b);
+        chipEls[ai.id] = b;
       });
 
-      const panel = document.getElementById("settingsPanel");
-      const modeSelect = document.getElementById("modeSelect");
-      const workerFields = document.getElementById("workerFields");
-      const directFields = document.getElementById("directFields");
-
-      function syncMode() {
-        const isDirect = modeSelect.value === "direct";
-        workerFields.classList.toggle("hidden", isDirect);
-        directFields.classList.toggle("hidden", !isDirect);
+      function renderChips() {
+        AIS.forEach((ai) => chipEls[ai.id].classList.toggle("active", ai.id === activeAI));
       }
 
-      function openSettings(forceOpen) {
-        const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : panel.classList.contains("hidden");
-        panel.classList.toggle("hidden", !shouldOpen);
-        if (shouldOpen) {
-          modeSelect.value = localStorage.getItem("hub_mode") || "worker";
-          document.getElementById("workerUrl").value = localStorage.getItem("hub_url") || "";
-          document.getElementById("hubKey").value = localStorage.getItem("hub_key") || "";
-          document.getElementById("directKey").value = localStorage.getItem("hub_or_key") || "";
-          syncMode();
-          setStatus("Settings open");
+      const movieRadio = document.getElementById("movieRadio");
+      const moviePill = document.getElementById("moviePill");
+      function renderMovie() {
+        movieRadio.checked = movieBuff;
+        moviePill.classList.toggle("active", movieBuff);
+      }
+
+      movieRadio.addEventListener("click", () => {
+        movieBuff = true;
+        localStorage.setItem("hub_movie_buff", "1");
+        renderMovie();
+        setStatus("MovieBuff ON: Movie Q&A only");
+      });
+      document.getElementById("clearMovieBtn").addEventListener("click", () => {
+        movieBuff = false;
+        localStorage.setItem("hub_movie_buff", "0");
+        renderMovie();
+        setStatus("MovieBuff OFF: Any topic Q&A");
+      });
+
+      const keysPanel = document.getElementById("keysPanel");
+      document.getElementById("keysBtn").addEventListener("click", () => {
+        keysPanel.classList.toggle("hidden");
+        if (!keysPanel.classList.contains("hidden")) {
+          AIS.forEach((ai) => {
+            document.getElementById("k_" + ai.id).value = localStorage.getItem("key_" + ai.id) || "";
+          });
         }
-      }
+      });
 
-      document.getElementById("settingsBtn").addEventListener("click", () => openSettings());
-      modeSelect.addEventListener("change", syncMode);
-
-      document.getElementById("saveBtn").addEventListener("click", () => {
-        localStorage.setItem("hub_mode", modeSelect.value);
-        localStorage.setItem("hub_url", document.getElementById("workerUrl").value.trim().replace(/\/+$/, ""));
-        localStorage.setItem("hub_key", document.getElementById("hubKey").value.trim());
-        localStorage.setItem("hub_or_key", document.getElementById("directKey").value.trim());
-        panel.classList.add("hidden");
-        setStatus("Saved locally in Safari");
+      document.getElementById("saveKeysBtn").addEventListener("click", () => {
+        AIS.forEach((ai) => {
+          const v = document.getElementById("k_" + ai.id).value.trim();
+          if (v) localStorage.setItem("key_" + ai.id, v);
+          else localStorage.removeItem("key_" + ai.id);
+        });
+        keysPanel.classList.add("hidden");
+        setStatus("Keys saved");
       });
 
       document.getElementById("lockBtn").addEventListener("click", () => {
-        localStorage.removeItem("hub_key");
-        localStorage.removeItem("hub_or_key");
-        setStatus("Locked — credentials cleared");
+        AIS.forEach((ai) => localStorage.removeItem("key_" + ai.id));
+        setStatus("Locked — all AI keys cleared");
       });
 
-      function esc(s) {
-        return String(s || "").replace(/[&<>"']/g, (c) => ({
-          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        }[c]));
+      function setStatus(msg) { document.getElementById("status").textContent = msg; }
+      function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+
+      function buildSystemPrompt() {
+        if (movieBuff) {
+          return "Strict Q&A mode. Answer ONLY questions about movies, cinema, directors, actors, plots, box office, or film analysis. If the question is not about movies, reply strictly: 'MovieBuff mode: ask a movie question.' No extra commentary.";
+        }
+        return "Strict Q&A mode. Answer the user's question directly and concisely with no extra fluff.";
       }
 
-      async function callDirect(model, prompt, apiKey) {
-        const t0 = Date.now();
-        try {
-          const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      async function callSingleAI(ai, prompt) {
+        const key = (localStorage.getItem("key_" + ai.id) || "").trim();
+        const orKey = (localStorage.getItem("key_openrouter") || "").trim();
+        const sys = buildSystemPrompt();
+
+        if (!key && !(ai.id !== "openrouter" && orKey)) {
+          throw new Error("No key for " + ai.label);
+        }
+
+        if (ai.id === "gemini" && key) {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
             method: "POST",
-            headers: {
-              "Authorization": "Bearer " + apiKey,
-              "Content-Type": "application/json",
-              "HTTP-Referer": location.origin,
-              "X-OpenRouter-Title": "Personal AI Hub"
-            },
-            body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }] })
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sys }] },
+              contents: [{ parts: [{ text: prompt }] }]
+            })
           });
           const data = await res.json();
-          if (!res.ok) return { model, ok: false, latencyMs: Date.now() - t0, error: data?.error?.message || ("HTTP " + res.status) };
-          return { model, ok: true, latencyMs: Date.now() - t0, text: data?.choices?.[0]?.message?.content || "" };
-        } catch (e) {
-          return { model, ok: false, latencyMs: Date.now() - t0, error: e.message || "Network error" };
+          if (!res.ok) throw new Error(data?.error?.message || ("Gemini HTTP " + res.status));
+          return data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
         }
+
+        if (ai.id === "chatgpt" && key) {
+          const res = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "gpt-4o-mini", messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || ("ChatGPT HTTP " + res.status));
+          return data?.choices?.[0]?.message?.content || "";
+        }
+
+        if (ai.id === "deepseek" && key) {
+          const res = await fetch("https://api.deepseek.com/chat/completions", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "deepseek-chat", messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || ("DeepSeek HTTP " + res.status));
+          return data?.choices?.[0]?.message?.content || "";
+        }
+
+        if (ai.id === "grok" && key) {
+          const res = await fetch("https://api.x.ai/v1/chat/completions", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "grok-3-mini", messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || ("Grok HTTP " + res.status));
+          return data?.choices?.[0]?.message?.content || "";
+        }
+
+        if (ai.id === "claude" && key) {
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "x-api-key": key,
+              "anthropic-version": "2023-06-01",
+              "anthropic-dangerous-direct-browser-access": "true",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1024, system: sys, messages: [{ role: "user", content: prompt }] })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || ("Claude HTTP " + res.status));
+          return (data?.content || []).map(c => c.text || "").join("");
+        }
+
+        const useKey = ai.id === "openrouter" ? key : orKey;
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + useKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: ai.orModel, messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || (ai.label + " HTTP " + res.status));
+        return data?.choices?.[0]?.message?.content || "";
       }
 
-      document.getElementById("sendBtn").addEventListener("click", async () => {
-        const prompt = document.getElementById("prompt").value.trim();
-        const models = Array.from(selected);
-        const resultsEl = document.getElementById("results");
-        if (!prompt) return setStatus("Enter a prompt first");
-        if (!models.length) return setStatus("Select at least one model");
-
-        const mode = localStorage.getItem("hub_mode") || "worker";
-        const btn = document.getElementById("sendBtn");
-        btn.disabled = true;
-        setStatus("Querying " + models.length + " models...");
-        resultsEl.innerHTML = '<div class="card"><div class="content">Working...</div></div>';
-
+      document.getElementById("askBtn").addEventListener("click", async () => {
+        const q = document.getElementById("question").value.trim();
+        if (!q) return setStatus("Type a question first");
+        const ai = AIS.find(x => x.id === activeAI) || AIS[0];
+        const out = document.getElementById("output");
+        setStatus("Asking " + ai.label + "...");
+        out.innerHTML = `<div class="card"><div class="meta">${esc(ai.label)}</div>Loading...</div>`;
         try {
-          let results;
-          if (mode === "direct") {
-            const apiKey = localStorage.getItem("hub_or_key");
-            if (!apiKey) { openSettings(true); throw new Error("Add OpenRouter key in Settings"); }
-            results = await Promise.all(models.map((m) => callDirect(m, prompt, apiKey)));
-          } else {
-            const url = localStorage.getItem("hub_url");
-            const key = localStorage.getItem("hub_key");
-            if (!url || !key) { openSettings(true); throw new Error("Add Worker URL and Hub Passkey in Settings"); }
-            const res = await fetch(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "X-Hub-Key": key },
-              body: JSON.stringify({ prompt, models })
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-            results = data.results || [];
-          }
-
-          resultsEl.innerHTML = results.map((r) => `
-            <div class="card">
-              <div class="meta"><strong>${esc(r.model)}</strong><span>${r.latencyMs ?? ""} ms</span></div>
-              <div class="content ${r.ok ? "" : "err"}">${esc(r.ok ? r.text : r.error)}</div>
-            </div>
-          `).join("");
-          setStatus("Done (" + results.length + " responses)");
+          const ans = await callSingleAI(ai, q);
+          out.innerHTML = `<div class="card"><div class="meta">${esc(ai.label)}</div>${esc(ans)}</div>`;
+          setStatus("Done (" + ai.label + ")");
         } catch (e) {
-          resultsEl.innerHTML = `<div class="card"><div class="content err">${esc(e.message)}</div></div>`;
+          out.innerHTML = `<div class="card err"><div class="meta">${esc(ai.label)}</div>${esc(e.message)}</div>`;
           setStatus("Error: " + e.message);
-        } finally {
-          btn.disabled = false;
         }
       });
 
-      const mode = localStorage.getItem("hub_mode") || "worker";
-      const ready = mode === "direct"
-        ? !!localStorage.getItem("hub_or_key")
-        : (!!localStorage.getItem("hub_url") && !!localStorage.getItem("hub_key"));
-      if (!ready) openSettings(true);
+      document.getElementById("allMixBtn").addEventListener("click", async () => {
+        const q = document.getElementById("question").value.trim();
+        if (!q) return setStatus("Type a question first");
+        const configured = AIS.filter(ai => localStorage.getItem("key_" + ai.id) || (ai.id !== "openrouter" && localStorage.getItem("key_openrouter")));
+        if (!configured.length) return setStatus("Add at least one key in Keys first");
+
+        const out = document.getElementById("output");
+        setStatus("Gathering answers from " + configured.length + " AIs...");
+        out.innerHTML = `<div class="card"><div class="meta">ALL MIX</div>Querying ${configured.length} AIs...</div>`;
+
+        const settled = await Promise.all(configured.map(async (ai) => {
+          try {
+            return { label: ai.label, ok: true, text: await callSingleAI(ai, q) };
+          } catch (e) {
+            return { label: ai.label, ok: false, text: e.message };
+          }
+        }));
+
+        const good = settled.filter(s => s.ok);
+        let finalMix = "";
+        if (good.length) {
+          const synthPrompt =
+            `Question: ${q}\n\nAnswers from multiple AIs:\n` +
+            good.map(g => `[${g.label}]: ${g.text}`).join("\n\n") +
+            `\n\nSynthesize all answers into ONE super clear, accurate, direct final Q&A answer. ${movieBuff ? "Keep strictly to movie context." : "No fluff."}`;
+
+          const synthAI = AIS.find(a => localStorage.getItem("key_" + a.id)) || AIS.find(a => a.id === "openrouter");
+          try {
+            finalMix = await callSingleAI(synthAI, synthPrompt);
+          } catch (_) {
+            finalMix = good.map(g => `${g.label}: ${g.text}`).join("\n\n");
+          }
+        } else {
+          finalMix = "All AI calls failed. Check your keys or CORS/network.";
+        }
+
+        out.innerHTML =
+          `<div class="card final"><div class="meta">SUPER FINAL ANSWER (ALL AI MIX)</div>${esc(finalMix)}</div>` +
+          settled.map(s => `<div class="card ${s.ok ? "" : "err"}"><div class="meta">${esc(s.label)}</div>${esc(s.text)}</div>`).join("");
+        setStatus("ALL Mix complete");
+      });
+
+      renderChips();
+      renderMovie();
     })();
   </script>
 </body>
