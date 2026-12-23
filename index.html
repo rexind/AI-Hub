@@ -29,8 +29,6 @@
       display: flex;
       flex-direction: column;
     }
-
-    /* Row 1: Top bar — History & API Keys on top right */
     .topbar {
       position: sticky;
       top: 0;
@@ -68,8 +66,6 @@
       background: var(--ok);
       vertical-align: middle;
     }
-
-    /* Row 2: Horizontal AI strip + ALL at end */
     .ai-strip {
       display: flex;
       gap: 6px;
@@ -81,8 +77,6 @@
     }
     .ai-strip::-webkit-scrollbar { display: none; }
     .ai-tab { flex: 0 0 auto; border-radius: 999px; padding: 7px 12px; font-size: 12px; }
-
-    /* Row 3: Split bar — MovieBuff radio + status */
     .split-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -101,8 +95,6 @@
     .radio-label input { margin: 0; accent-color: var(--accent); }
     .status-cell { color: var(--muted); justify-content: space-between; overflow: hidden; }
     .status-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* Drawers */
     .drawer {
       background: var(--panel);
       border-bottom: 1px solid var(--border);
@@ -129,8 +121,6 @@
       cursor: pointer;
     }
     .history-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
-
-    /* Main stage */
     .stage {
       flex: 1;
       padding: 12px;
@@ -162,8 +152,6 @@
     .err { color: var(--err); }
     .ok { color: var(--ok); }
     .hidden { display: none; }
-
-    /* Bottom composer */
     .composer {
       position: fixed;
       left: 0; right: 0; bottom: 0;
@@ -193,7 +181,6 @@
   </style>
 </head>
 <body>
-  <!-- Row 1: History & API Keys on top right -->
   <header class="topbar">
     <div class="brand">AI Hub</div>
     <div class="top-right">
@@ -202,7 +189,6 @@
     </div>
   </header>
 
-  <!-- API Keys Drawer (scoped to currently selected AI tab) -->
   <section id="keysDrawer" class="drawer hidden">
     <div class="drawer-head">
       <span id="keyDrawerTitle">API Key</span>
@@ -215,7 +201,6 @@
     </div>
   </section>
 
-  <!-- History Drawer -->
   <section id="historyDrawer" class="drawer hidden">
     <div class="drawer-head">
       <span>History</span>
@@ -224,10 +209,8 @@
     <div id="historyList"></div>
   </section>
 
-  <!-- Row 2: AI tabs + ALL at the end -->
   <nav id="aiStrip" class="ai-strip"></nav>
 
-  <!-- Row 3: Split row — MovieBuff radio + status -->
   <div class="split-row">
     <div class="split-cell">
       <label class="radio-label">
@@ -240,7 +223,6 @@
     </div>
   </div>
 
-  <!-- Main Stage -->
   <main class="stage">
     <div id="qBanner" class="q-banner hidden">
       <small id="qModeLabel">Question</small>
@@ -248,11 +230,10 @@
     </div>
     <div id="stageContent" class="answer-card">
       <div class="card-top"><span>Welcome</span><span>Browser-Only Keys</span></div>
-      Select an AI tab (or <strong>ALL</strong>), tap <strong>API Keys</strong> to save that AI's key in this Safari, toggle <strong>MovieBuff</strong> if you want movies-only Q&amp;A, and ask below. Every question fans out to all keyed AIs in parallel.
+      Select an AI tab (or <strong>ALL</strong>), tap <strong>API Keys</strong> to save that AI's key in this Safari, toggle <strong>MovieBuff</strong> if you want movies-only Q&amp;A, and ask below.
     </div>
   </main>
 
-  <!-- Bottom Composer -->
   <footer class="composer">
     <textarea id="prompt" placeholder="Ask anything..."></textarea>
     <button type="button" id="sendBtn" class="primary send-btn">Send</button>
@@ -260,19 +241,21 @@
 
   <script>
     (function () {
+      const REMOVED_IDS = ["perplexity", "copilot", "openrouter"];
+      REMOVED_IDS.forEach((id) => localStorage.removeItem("hub_key_" + id));
+
       const AIS = [
-        { id: "gemini",     name: "Gemini",     or: "google/gemini-2.5-flash" },
-        { id: "copilot",    name: "Copilot",    or: "openai/gpt-4o-mini" },
-        { id: "grok",       name: "Grok",       or: "x-ai/grok-3-mini" },
-        { id: "perplexity", name: "Perplexity", or: "perplexity/sonar" },
-        { id: "chatgpt",    name: "ChatGPT",    or: "openai/gpt-4o-mini" },
-        { id: "claude",     name: "Claude",     or: "anthropic/claude-sonnet-4.6" },
-        { id: "deepseek",   name: "DeepSeek",   or: "deepseek/deepseek-chat" },
-        { id: "openrouter", name: "OpenRouter", or: "openrouter/auto" },
-        { id: "all",        name: "ALL",        isMix: true }
+        { id: "gemini",   name: "Gemini",   model: "gemini-3.5-flash-lite" },
+        { id: "grok",     name: "Grok",     model: "grok-3-mini" },
+        { id: "chatgpt",  name: "ChatGPT",  model: "gpt-4o-mini" },
+        { id: "claude",   name: "Claude",   model: "claude-sonnet-4-6" },
+        { id: "deepseek", name: "DeepSeek", model: "deepseek-chat" },
+        { id: "all",      name: "ALL",      isMix: true }
       ];
 
       let activeTab = localStorage.getItem("hub_tab") || "gemini";
+      if (REMOVED_IDS.includes(activeTab)) activeTab = "gemini";
+
       let movieBuff = localStorage.getItem("hub_movie") === "1";
       let currentTurn = null;
       let history = loadHistory();
@@ -296,9 +279,7 @@
         }[c]));
       }
 
-      // Render AI tabs
       const aiStrip = document.getElementById("aiStrip");
-      const tabBtns = {};
       function renderTabs() {
         aiStrip.innerHTML = "";
         AIS.forEach((ai) => {
@@ -314,15 +295,11 @@
             renderStage();
           });
           aiStrip.appendChild(b);
-          tabBtns[ai.id] = b;
         });
       }
 
-      // MovieBuff radio toggle
       const movieRadio = document.getElementById("movieRadio");
-      function renderMovie() {
-        movieRadio.checked = movieBuff;
-      }
+      function renderMovie() { movieRadio.checked = movieBuff; }
       movieRadio.addEventListener("click", (e) => {
         e.preventDefault();
         movieBuff = !movieBuff;
@@ -331,14 +308,16 @@
         setStatus(movieBuff ? "MovieBuff ON" : "Any Topic");
       });
 
-      // Keys drawer (per selected AI)
       const keysDrawer = document.getElementById("keysDrawer");
       const historyDrawer = document.getElementById("historyDrawer");
       const keyInput = document.getElementById("keyInput");
 
+      function targetKeyProviderId() {
+        return activeTab === "all" ? "claude" : activeTab;
+      }
       function syncKeyDrawerTitle() {
-        const targetId = activeTab === "all" ? "claude" : activeTab;
-        const ai = AIS.find(x => x.id === targetId) || AIS[0];
+        const id = targetKeyProviderId();
+        const ai = AIS.find(x => x.id === id) || AIS[0];
         document.getElementById("keyDrawerTitle").textContent = ai.name + " API Key";
         keyInput.value = getKey(ai.id);
         keyInput.placeholder = `Paste ${ai.name} API key (Safari only)`;
@@ -352,24 +331,23 @@
       document.getElementById("closeKeysBtn").addEventListener("click", () => keysDrawer.classList.add("hidden"));
 
       document.getElementById("saveKeyBtn").addEventListener("click", () => {
-        const targetId = activeTab === "all" ? "claude" : activeTab;
+        const id = targetKeyProviderId();
         const val = keyInput.value.trim();
-        if (val) localStorage.setItem("hub_key_" + targetId, val);
-        else localStorage.removeItem("hub_key_" + targetId);
+        if (val) localStorage.setItem("hub_key_" + id, val);
+        else localStorage.removeItem("hub_key_" + id);
         renderTabs();
         keysDrawer.classList.add("hidden");
-        setStatus("Saved key for " + targetId);
+        setStatus("Saved key for " + id);
       });
 
       document.getElementById("clearThisKeyBtn").addEventListener("click", () => {
-        const targetId = activeTab === "all" ? "claude" : activeTab;
-        localStorage.removeItem("hub_key_" + targetId);
+        const id = targetKeyProviderId();
+        localStorage.removeItem("hub_key_" + id);
         keyInput.value = "";
         renderTabs();
-        setStatus("Cleared " + targetId + " key");
+        setStatus("Cleared " + id + " key");
       });
 
-      // History drawer
       function renderHistory() {
         const list = document.getElementById("historyList");
         if (!history.length) {
@@ -411,14 +389,11 @@
 
       async function callProvider(ai, prompt, isMovie) {
         const key = getKey(ai.id);
-        const orKey = getKey("openrouter");
-        if (!key && !(ai.id !== "openrouter" && orKey)) {
-          throw new Error("No API key saved for " + ai.name);
-        }
+        if (!key) throw new Error("No API key saved for " + ai.name);
         const sys = sysPrompt(isMovie);
 
-        if (ai.id === "gemini" && key) {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        if (ai.id === "gemini") {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ai.model)}:generateContent?key=${encodeURIComponent(key)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -426,29 +401,12 @@
               contents: [{ parts: [{ text: prompt }] }]
             })
           });
-          const d = await r.json();
+          const d = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(d?.error?.message || ("Gemini HTTP " + r.status));
           return d?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
         }
 
-        const directMap = {
-          chatgpt:  ["https://api.openai.com/v1/chat/completions", "gpt-4o-mini"],
-          deepseek: ["https://api.deepseek.com/chat/completions", "deepseek-chat"],
-          grok:     ["https://api.x.ai/v1/chat/completions", "grok-3-mini"]
-        };
-        if (directMap[ai.id] && key) {
-          const [url, model] = directMap[ai.id];
-          const r = await fetch(url, {
-            method: "POST",
-            headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
-            body: JSON.stringify({ model, messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] })
-          });
-          const d = await r.json();
-          if (!r.ok) throw new Error(d?.error?.message || (ai.name + " HTTP " + r.status));
-          return d?.choices?.[0]?.message?.content || "";
-        }
-
-        if (ai.id === "claude" && key) {
+        if (ai.id === "claude") {
           const r = await fetch("https://api.anthropic.com/v1/messages", {
             method: "POST",
             headers: {
@@ -457,20 +415,33 @@
               "anthropic-dangerous-direct-browser-access": "true",
               "Content-Type": "application/json"
             },
-            body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1024, system: sys, messages: [{ role: "user", content: prompt }] })
+            body: JSON.stringify({
+              model: ai.model,
+              max_tokens: 1024,
+              system: sys,
+              messages: [{ role: "user", content: prompt }]
+            })
           });
-          const d = await r.json();
+          const d = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(d?.error?.message || ("Claude HTTP " + r.status));
           return (d?.content || []).map(c => c.text || "").join("");
         }
 
-        const useKey = ai.id === "openrouter" ? key : orKey;
-        const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        const endpoints = {
+          chatgpt:  "https://api.openai.com/v1/chat/completions",
+          deepseek: "https://api.deepseek.com/chat/completions",
+          grok:     "https://api.x.ai/v1/chat/completions"
+        };
+        const url = endpoints[ai.id];
+        const r = await fetch(url, {
           method: "POST",
-          headers: { "Authorization": "Bearer " + useKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: ai.or, messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] })
+          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: ai.model,
+            messages: [{ role: "system", content: sys }, { role: "user", content: prompt }]
+          })
         });
-        const d = await r.json();
+        const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d?.error?.message || (ai.name + " HTTP " + r.status));
         return d?.choices?.[0]?.message?.content || "";
       }
@@ -520,11 +491,10 @@
           usable.map(a => `[${a.name}]: ${turn.responses[a.id].text}`).join("\n\n") +
           `\n\nSynthesize all AI answers above into ONE super clear, accurate, final Q&A answer. ${turn.movieBuff ? "Keep strictly to movie context." : "No extra fluff."}`;
 
-        const order = ["claude", "gemini", "chatgpt", "deepseek", "grok", "perplexity", "copilot", "openrouter"];
+        const order = ["claude", "gemini", "chatgpt", "deepseek", "grok"];
         for (const id of order) {
           const ai = AIS.find(a => a.id === id);
-          if (!ai) continue;
-          if (!getKey(ai.id) && !getKey("openrouter")) continue;
+          if (!ai || !getKey(ai.id)) continue;
           try {
             turn.mix = await callProvider(ai, synthPrompt, turn.movieBuff);
             turn.mixStatus = "Mixed by " + ai.name;
@@ -541,7 +511,7 @@
         if (!q) return;
 
         const providers = AIS.filter(a => !a.isMix);
-        const keyed = providers.filter(a => getKey(a.id) || (a.id !== "openrouter" && getKey("openrouter")));
+        const keyed = providers.filter(a => getKey(a.id));
         if (!keyed.length) {
           keysDrawer.classList.remove("hidden");
           syncKeyDrawerTitle();
